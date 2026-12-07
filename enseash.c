@@ -1,8 +1,5 @@
 #include<stdio.h>
-#include<stdlib.h>
 #include<unistd.h>
-#include<sys/types.h>
-#include<sys/stat.h>
 
 #define PROMPT "Welcome to ENSEA Tiny Shell.\nType 'exit' to quit.\nenseash%"
 
