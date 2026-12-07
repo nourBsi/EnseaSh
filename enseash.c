@@ -1,6 +1,6 @@
 #include<stdio.h>
 #include<unistd.h>
-
+#include<stdlib.h>
 #define PROMPT "Welcome to ENSEA Tiny Shell.\nType 'exit' to quit.\nenseash%"
 
 int main(int argc, char * argv[]){
