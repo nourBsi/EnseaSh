@@ -22,8 +22,9 @@
 #define STDOUT_ERROR "Redirection failed.\n"
 #define MISSING_FILE_ERROR "Please provide the redirection file.\n"
 #define FILE_ERROR "Cannot open file.\n"
-
-    
+#define PIPE_IN "pipein"
+#define PIPE_OUT "pipeout"
+#define PIPE_ERROR "Pipe failed.\n"    
 void display_message(const char * prompt){
    int int_write;
    int_write = write(STDOUT_FILENO,prompt, strlen(prompt));
@@ -99,6 +100,10 @@ void handle_redirections(char *args[]){
     }
 
 }
+// if there is no redirection there's nothing to replace 
+if(args[i] ==NULL || args[i+1] == NULL){
+  return;
+}
 // Remove the operator and the file name
   int j=i;
   while(args[j+2]!=NULL){
@@ -108,17 +113,89 @@ void handle_redirections(char *args[]){
   args[j]=NULL;
 }
 
+int find_pipe(char *args[]){
+  int i = 0;
+  while(args[i]!=NULL){
+    if (strcmp(args[i],"|")==0){
+      return i;
+    }
+    i++;
+  }
+ return -1;
+}
+
+int execute_pipe(char * args1[], char* args2[]){
+  int fd[2];
+  int status1, status2;
+  int pid1, pid2;
+  if(pipe(fd)==-1){
+    display_message(PIPE_ERROR);
+    return -1;
+  }
+  
+  pid1 = fork();
+  
+  if(pid1 == -1){
+    close(fd[0]);
+    close(fd[1]);
+    display_message(FORK_ERROR);
+    return -1;
+  } else if(pid1 == 0){
+      
+    dup2(fd[1], STDOUT_FILENO);
+    close(fd[0]);
+    close(fd[1]);
+    handle_redirections(args1);  
+    execvp(args1[0],args1);
+    display_message(EXEC_ERROR);
+    exit(0);
+  }
+  
+  pid2 = fork();
+  
+  if(pid2 == -1){
+    close(fd[0]);
+    close(fd[1]);
+    waitpid(pid1,&status1,0);
+    display_message(FORK_ERROR);
+    return -1;
+  } else if(pid2 == 0){
+    dup2(fd[0], STDIN_FILENO);
+    close(fd[0]);
+    close(fd[1]);
+    handle_redirections(args2);  
+    execvp(args1[0],args2);
+    display_message(EXEC_ERROR);
+    exit(0);
+  }
+  
+  close(fd[0]);
+  close(fd[1]);
+  waitpid(pid1,&status1,0);
+  if(waitpid(pid2,&status2,0) == -1){
+    return -1;
+  }
+  return status2;
+}
+
 void execute_command(char*command,char* process_status, int size){
     struct timespec start, end;
     char * args[MAX_ARGS];
   long elapsed_time;
+  int pipe_position;
   clock_gettime(CLOCK_MONOTONIC, &start);
-  int pid = fork();
+  split_command(command,args);
+    pipe_position = find_pipe(args);
+    if(pipe_position != -1){
+      args[pipe_position] = NULL;
+        int status = execute_pipe(args,&args[pipe_position+1]); 
+    }else{
+    int pid = fork();
   if(pid == -1){
     display_message(FORK_ERROR);
     return;
   }else if(pid == 0){
-    split_command(command,args);
+    
     handle_redirections(args);
     execvp(args[0], args);
     display_message(EXEC_ERROR);
@@ -138,6 +215,8 @@ void execute_command(char*command,char* process_status, int size){
       snprintf(process_status,size,"%s",PROMPT);
     }
   }
+    }
+  
 
 }
 
