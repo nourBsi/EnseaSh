@@ -15,8 +15,9 @@
 
 #define BUFFER 1024
 #define SMALL_BUFFER 512
-#define NS_PER_SEC 1000000000L
+#define NS_PER_SEC   1000000000L
 #define NS_PER_MS 1000000000L
+#define MAX_ARGS 100
 
 
     
@@ -29,7 +30,7 @@ void display_message(const char * prompt){
 }
 
 int read_command(char*str_buffer){
-  int int_read;
+  int int_read; 
   int_read = read(STDIN_FILENO, str_buffer,BUFFER-1);
   if(int_read==-1){
     display_message(READ_ERROR);
@@ -38,9 +39,24 @@ int read_command(char*str_buffer){
   str_buffer[int_read-1] ='\0';
   return int_read;
 }
-
+void split_command(char*str_buffer,char * args[]){
+    //p_position is a pointer used by strtok_r to remember where it left off
+    char *tokens,*p_position;
+    int i=0;
+    //in the first call strtok_r finds the first characters in str_buffer before the delimiter and stores them in tokens
+    tokens = strtok_r(str_buffer," ",&p_position);
+    while(i<=MAX_ARGS && tokens!=NULL){
+      args[i] = tokens;
+      i++;
+    //in the loop strtok_r no longer needs the initial string, it uses the p_position of the first character of the string to find the next token
+      tokens = strtok_r(NULL," ",&p_position);
+    }
+    args[i] = NULL;
+    
+}
 void execute_command(char*command,char* process_status, int size){
     struct timespec start, end;
+    char * args[MAX_ARGS];
   long elapsed_time;
   clock_gettime(CLOCK_MONOTONIC, &start);
   int pid = fork();
@@ -48,7 +64,8 @@ void execute_command(char*command,char* process_status, int size){
     display_message(FORK_ERROR);
     return;
   }else if(pid == 0){
-    execlp(command, command,(char *) NULL);
+    split_command(command,args);
+    execvp(command, args);
     display_message(EXEC_ERROR);
     exit(0);  
   }else{
@@ -70,7 +87,7 @@ void execute_command(char*command,char* process_status, int size){
 }
 
 int main(int argc, char * argv[]){
-  char command[BUFFER];
+  char command[BUFFER], args[BUFFER];
   char process_status[SMALL_BUFFER];
   int read_command_int;
   display_message(WELCOME);
