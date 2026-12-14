@@ -46,6 +46,9 @@ void split_command(char*str_buffer,char * args[]){
     //in the first call strtok_r finds the first characters in str_buffer before the delimiter and stores them in tokens
     tokens = strtok_r(str_buffer," ",&p_position);
     while(i<=MAX_ARGS && tokens!=NULL){
+      if(tokens[0] == '<' ||tokens[0] == '>'){
+      
+      }
       args[i] = tokens;
       i++;
     //in the loop strtok_r no longer needs the initial string, it uses the p_position of the first character of the string to find the next token
@@ -65,7 +68,7 @@ void execute_command(char*command,char* process_status, int size){
     return;
   }else if(pid == 0){
     split_command(command,args);
-    execvp(command, args);
+    execvp(args[0], args);
     display_message(EXEC_ERROR);
     exit(0);  
   }else{
