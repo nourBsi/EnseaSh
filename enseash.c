@@ -5,6 +5,7 @@
 #include<sys/wait.h>
 #include<string.h>
 #include<time.h>
+#include<fcntl.h>
 
 #define WELCOME "Welcome to ENSEA Tiny Shell.\nType 'exit' to quit.\n"
 #define PROMPT "enseash"
@@ -18,7 +19,9 @@
 #define NS_PER_SEC   1000000000L
 #define NS_PER_MS 1000000000L
 #define MAX_ARGS 100
-
+#define STDOUT_ERROR "Redirection failed.\n"
+#define MISSING_FILE_ERROR "Please provide the redirection file.\n"
+#define FILE_ERROR "Cannot open file.\n"
 
     
 void display_message(const char * prompt){
@@ -46,9 +49,6 @@ void split_command(char*str_buffer,char * args[]){
     //in the first call strtok_r finds the first characters in str_buffer before the delimiter and stores them in tokens
     tokens = strtok_r(str_buffer," ",&p_position);
     while(i<=MAX_ARGS && tokens!=NULL){
-      if(tokens[0] == '<' ||tokens[0] == '>'){
-      
-      }
       args[i] = tokens;
       i++;
     //in the loop strtok_r no longer needs the initial string, it uses the p_position of the first character of the string to find the next token
@@ -57,6 +57,57 @@ void split_command(char*str_buffer,char * args[]){
     args[i] = NULL;
     
 }
+
+void handle_redirections(char *args[]){
+  int i=0,int_dup;
+  int fd;
+  
+  while(i<=MAX_ARGS && args[i]!=NULL){
+// Output redirection
+     if(strcmp(args[i],">")==0){
+      if(args[i+1] != NULL){
+        fd = open(args[i+1],O_WRONLY|O_CREAT,S_IRUSR|S_IWUSR);
+        if(fd == -1){
+          display_message(FILE_ERROR);
+          exit(0);
+        }else{
+          int_dup = dup2(fd,STDOUT_FILENO);
+          close(fd);
+        }
+      }else{
+        display_message(MISSING_FILE_ERROR);
+      }
+      break;
+     }
+// Input redirection     
+     else if (strcmp(args[i],"<")==0){
+        if(args[i+1] != NULL){
+        fd = open(args[i+1],O_RDONLY);
+        if(fd == -1){
+          display_message(FILE_ERROR);
+          exit(0);
+        }else{        
+         int_dup = dup2(fd,STDIN_FILENO);
+         close(fd);
+        } 
+      }else{
+        display_message(MISSING_FILE_ERROR);
+      }
+      break;
+    }else{
+      i++; 
+    }
+
+}
+// Remove the operator and the file name
+  int j=i;
+  while(args[j+2]!=NULL){
+    args[j]=args[j+2];
+    j++;
+  }
+  args[j]=NULL;
+}
+
 void execute_command(char*command,char* process_status, int size){
     struct timespec start, end;
     char * args[MAX_ARGS];
@@ -68,6 +119,7 @@ void execute_command(char*command,char* process_status, int size){
     return;
   }else if(pid == 0){
     split_command(command,args);
+    handle_redirections(args);
     execvp(args[0], args);
     display_message(EXEC_ERROR);
     exit(0);  
@@ -88,6 +140,8 @@ void execute_command(char*command,char* process_status, int size){
   }
 
 }
+
+
 
 int main(int argc, char * argv[]){
   char command[BUFFER], args[BUFFER];
